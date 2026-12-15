@@ -7,4 +7,7 @@ public class IdentityService(IHttpContextAccessor context) : IIdentityService
 
     public string GetUserName()
         => context.HttpContext?.User.Identity?.Name;
+
+    public bool IsAdmin()
+        => context.HttpContext?.User.IsInRole(Roles.Admin) ?? false;
 }

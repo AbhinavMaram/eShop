@@ -1,10 +1,7 @@
 ﻿@using eShop.WebAppComponents.Item
-@using System.Globalization
 @inject IProductImageUrlProvider ProductImages
 
-<div class="catalog-item"
-     data-sort-name="@Item.Name"
-     data-sort-price="@Item.Price.ToString(CultureInfo.InvariantCulture)">
+<div class="catalog-item">
     <a class="catalog-product" href="@ItemHelper.Url(Item)" data-enhance-nav="false">
         <span class='catalog-product-image'>
             <img alt="@Item.Name" src='@ProductImages.GetProductImageUrl(Item)' />

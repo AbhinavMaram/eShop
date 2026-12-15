@@ -32,6 +32,7 @@ internal static class Extensions
 
         services.AddHttpContextAccessor();
         services.AddTransient<IIdentityService, IdentityService>();
+        services.AddHttpClient<ICatalogService, CatalogService>(client => client.BaseAddress = new("https+http://catalog-api"));
 
         // Configure mediatR
         services.AddMediatR(cfg =>

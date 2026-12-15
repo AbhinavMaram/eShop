@@ -34,6 +34,9 @@ public class OrderQueries(OrderingContext context)
         };
     }
 
+    public Task<bool> IsOrderOwnedByAsync(int id, string userId)
+        => context.Orders.AnyAsync(o => o.Id == id && o.Buyer.IdentityGuid == userId);
+
     public async Task<IEnumerable<OrderSummary>> GetOrdersFromUserAsync(string userId)
     {
         return await context.Orders

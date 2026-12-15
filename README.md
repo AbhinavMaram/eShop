@@ -75,6 +75,10 @@ When you are finished, run `aspire stop`. See the [`aspire start` command](https
 2. Set `src/eShop.AppHost/eShop.AppHost.csproj` as the startup project.
 3. Press <kbd>Ctrl</kbd>+<kbd>F5</kbd> to start eShop and open the Aspire dashboard.
 
+#### Demo accounts
+
+Sign in to the store as `alice` or `bob` (customers). `admin` is a member of the `Admin` role, which is required to change the catalog or ship orders through the APIs, and is created only in the Development environment. All three use the password `Pass123$`.
+
 ### Running tests
 
 Run the server tests:

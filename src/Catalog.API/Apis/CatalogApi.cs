@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using eShop.ServiceDefaults;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -96,22 +98,26 @@ public static class CatalogApi
             .WithDescription("Get a list of the brands of catalog items")
             .WithTags("Brands");
 
-        // Routes for modifying catalog items.
+        // Routes for modifying catalog items. Only store admins may use these.
         v1.MapPut("/items", UpdateItemV1)
+            .RequireAuthorization(AdminOnly)
             .WithName("UpdateItem")
             .WithSummary("Create or replace a catalog item")
             .WithDescription("Create or replace a catalog item")
             .WithTags("Items");
         v2.MapPut("/items/{id:int}", UpdateItem)
+            .RequireAuthorization(AdminOnly)
             .WithName("UpdateItem-V2")
             .WithSummary("Create or replace a catalog item")
             .WithDescription("Create or replace a catalog item")
             .WithTags("Items");
         api.MapPost("/items", CreateItem)
+            .RequireAuthorization(AdminOnly)
             .WithName("CreateItem")
             .WithSummary("Create a catalog item")
             .WithDescription("Create a new item in the catalog");
         api.MapDelete("/items/{id:int}", DeleteItemById)
+            .RequireAuthorization(AdminOnly)
             .WithName("DeleteItem")
             .WithSummary("Delete catalog item")
             .WithDescription("Delete the specified catalog item");
@@ -119,12 +125,14 @@ public static class CatalogApi
         return app;
     }
 
+    private static void AdminOnly(AuthorizationPolicyBuilder policy) => policy.RequireRole(Roles.Admin);
+
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public static async Task<Ok<PaginatedItems<CatalogItem>>> GetAllItemsV1(
         [AsParameters] PaginationRequest paginationRequest,
         [AsParameters] CatalogServices services)
     {
-        return await GetAllItems(paginationRequest, services, null, null, null);
+        return await GetAllItems(paginationRequest, services, null, null, null, null);
     }
 
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
@@ -133,7 +141,8 @@ public static class CatalogApi
         [AsParameters] CatalogServices services,
         [Description("The name of the item to return")] string? name,
         [Description("The types of items to return. Repeat the parameter to filter by multiple types.")] int[]? type,
-        [Description("The brands of items to return. Repeat the parameter to filter by multiple brands.")] int[]? brand)
+        [Description("The brands of items to return. Repeat the parameter to filter by multiple brands.")] int[]? brand,
+        [Description("The order to return items in: name-asc (default), name-desc, price-asc or price-desc")] string? sort)
     {
         var pageSize = paginationRequest.PageSize;
         var pageIndex = paginationRequest.PageIndex;
@@ -156,9 +165,17 @@ public static class CatalogApi
         var totalItems = await root
             .LongCountAsync();
 
-        var itemsOnPage = await root
+        // Every order ends with the id so that items with equal names or prices keep their place between pages.
+        var ordered = sort switch
+        {
+            "name-desc" => root.OrderByDescending(c => c.Name).ThenBy(c => c.Id),
+            "price-asc" => root.OrderBy(c => c.Price).ThenBy(c => c.Name).ThenBy(c => c.Id),
+            "price-desc" => root.OrderByDescending(c => c.Price).ThenBy(c => c.Name).ThenBy(c => c.Id),
+            _ => root.OrderBy(c => c.Name).ThenBy(c => c.Id),
+        };
+
+        var itemsOnPage = await ordered
             .Include(ci => ci.CatalogBrand)
-            .OrderBy(c => c.Name)
             .Skip(pageSize * pageIndex)
             .Take(pageSize)
             .ToListAsync();
@@ -242,7 +259,7 @@ public static class CatalogApi
         [AsParameters] CatalogServices services,
         [Description("The name of the item to return")] string name)
     {
-        return await GetAllItems(paginationRequest, services, name, null, null);
+        return await GetAllItems(paginationRequest, services, name, null, null, null);
     }
 
     [ProducesResponseType<byte[]>(StatusCodes.Status200OK, "application/octet-stream",
@@ -344,7 +361,7 @@ public static class CatalogApi
         [Description("The type of items to return")] int typeId,
         [Description("The brand of items to return")] int? brandId)
     {
-        return await GetAllItems(paginationRequest, services, null, [typeId], brandId is null ? null : [brandId.Value]);
+        return await GetAllItems(paginationRequest, services, null, [typeId], brandId is null ? null : [brandId.Value], null);
     }
 
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
@@ -353,7 +370,7 @@ public static class CatalogApi
         [AsParameters] CatalogServices services,
         [Description("The brand of items to return")] int? brandId)
     {
-        return await GetAllItems(paginationRequest, services, null, null, brandId is null ? null : [brandId.Value]);
+        return await GetAllItems(paginationRequest, services, null, null, brandId is null ? null : [brandId.Value], null);
     }
 
     public static async Task<Results<Created, BadRequest<ProblemDetails>, NotFound<ProblemDetails>>> UpdateItemV1(

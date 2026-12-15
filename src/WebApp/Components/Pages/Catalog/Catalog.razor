@@ -61,7 +61,7 @@
                              aria-controls="catalog-sort-listbox"
                              aria-labelledby="catalog-sort-label catalog-sort-trigger"
                              data-catalog-sort-trigger>
-                            <span class="catalog-sort-value" data-catalog-sort-value>Name: A to Z</span>
+                            <span class="catalog-sort-value" data-catalog-sort-value>@SortOptions.First(o => o.Value == sort).Label</span>
                             <svg class="catalog-sort-caret" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="m2.5 4.5 3.5 3.5 3.5-3.5" />
                             </svg>
@@ -73,10 +73,14 @@
                             aria-labelledby="catalog-sort-label"
                             data-catalog-sort-listbox
                             hidden>
-                            <li class="catalog-sort-option" role="option" id="catalog-sort-opt-name-asc" data-value="name-asc" aria-selected="true">Name: A to Z</li>
-                            <li class="catalog-sort-option" role="option" id="catalog-sort-opt-name-desc" data-value="name-desc" aria-selected="false">Name: Z to A</li>
-                            <li class="catalog-sort-option" role="option" id="catalog-sort-opt-price-asc" data-value="price-asc" aria-selected="false">Price: Low to High</li>
-                            <li class="catalog-sort-option" role="option" id="catalog-sort-opt-price-desc" data-value="price-desc" aria-selected="false">Price: High to Low</li>
+                            @foreach (var option in SortOptions)
+                            {
+                                <li class="catalog-sort-option"
+                                    role="option"
+                                    id="catalog-sort-opt-@option.Value"
+                                    data-value="@option.Value"
+                                    aria-selected="@(option.Value == sort ? "true" : "false")">@option.Label</li>
+                            }
                         </ul>
                     </div>
                 </div>
@@ -150,6 +154,18 @@
 @code {
     const int PageSize = 9;
 
+    // The values are the sort orders that the catalog API accepts. The first is the default.
+    static readonly (string Value, string Label)[] SortOptions =
+    [
+        ("name-asc", "Name: A to Z"),
+        ("name-desc", "Name: Z to A"),
+        ("price-asc", "Price: Low to High"),
+        ("price-desc", "Price: High to Low"),
+    ];
+
+    [CascadingParameter]
+    public HttpContext? HttpContext { get; set; }
+
     [SupplyParameterFromQuery]
     public int? Page { get; set; }
 
@@ -160,6 +176,7 @@
     public int[]? TypeIds { get; set; }
 
     CatalogResult? catalogResult;
+    string sort = SortOptions[0].Value;
 
     static IEnumerable<int> GetPageTokens(int totalPages, int current)
     {
@@ -195,10 +212,18 @@
 
     protected override async Task OnInitializedAsync()
     {
+        // Set by js/catalog-sort.js
+        var savedSort = HttpContext?.Request.Cookies["catalog-sort"];
+        if (SortOptions.Any(o => o.Value == savedSort))
+        {
+            sort = savedSort!;
+        }
+
         catalogResult = await CatalogService.GetCatalogItems(
             Page.GetValueOrDefault(1) - 1,
             PageSize,
             BrandIds,
-            TypeIds);
+            TypeIds,
+            sort);
     }
 }

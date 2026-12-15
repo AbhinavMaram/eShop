@@ -14,9 +14,17 @@ public class CatalogService(HttpClient httpClient) : ICatalogService
         return httpClient.GetFromJsonAsync<CatalogItem>(uri);
     }
 
-    public async Task<CatalogResult> GetCatalogItems(int pageIndex, int pageSize, int[]? brands, int[]? types)
+    public Task<CatalogResult> GetCatalogItems(int pageIndex, int pageSize, int[]? brands, int[]? types)
+        => GetCatalogItems(pageIndex, pageSize, brands, types, sort: null);
+
+    public async Task<CatalogResult> GetCatalogItems(int pageIndex, int pageSize, int[]? brands, int[]? types, string? sort)
     {
         var uri = GetAllCatalogItemsUri(remoteServiceBaseUrl, pageIndex, pageSize, brands, types);
+        if (sort is not null)
+        {
+            uri += $"&sort={Uri.EscapeDataString(sort)}";
+        }
+
         var result = await httpClient.GetFromJsonAsync<CatalogResult>(uri);
         return result!;
     }

@@ -20,10 +20,66 @@ public sealed class CatalogApiTests : IClassFixture<CatalogApiFixture>
         _webApplicationFactory = fixture;
     }
 
-    private HttpClient CreateHttpClient(ApiVersion apiVersion)
+    private HttpClient CreateHttpClient(ApiVersion apiVersion, string role = "Admin")
     {
         var handler = new ApiVersionHandler(new QueryStringApiVersionWriter(), apiVersion);
-        return _webApplicationFactory.CreateDefaultClient(handler);
+        var client = _webApplicationFactory.CreateDefaultClient(handler);
+        if (role is not null)
+        {
+            client.DefaultRequestHeaders.Add(TestUserMiddleware.RoleHeader, role);
+        }
+        return client;
+    }
+
+    [Theory]
+    [InlineData(1.0, null, HttpStatusCode.Unauthorized)]
+    [InlineData(2.0, null, HttpStatusCode.Unauthorized)]
+    [InlineData(1.0, "Customer", HttpStatusCode.Forbidden)]
+    [InlineData(2.0, "Customer", HttpStatusCode.Forbidden)]
+    public async Task ChangingTheCatalogRequiresAdmin(double version, string role, HttpStatusCode expected)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var client = CreateHttpClient(new ApiVersion(version), role);
+        var item = await client.GetFromJsonAsync<CatalogItem>("/api/catalog/items/3", cancellationToken);
+
+        var update = await client.PutAsJsonAsync(version == 1.0 ? "/api/catalog/items" : "/api/catalog/items/3", item, cancellationToken);
+        var create = await client.PostAsJsonAsync("/api/catalog/items", item, cancellationToken);
+        var delete = await client.DeleteAsync("/api/catalog/items/3", cancellationToken);
+
+        Assert.Equal(expected, update.StatusCode);
+        Assert.Equal(expected, create.StatusCode);
+        Assert.Equal(expected, delete.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/catalog/items/3", cancellationToken)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("price-asc")]
+    [InlineData("price-desc")]
+    [InlineData("name-desc")]
+    public async Task SortAppliesAcrossPages(string sort)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var client = CreateHttpClient(new ApiVersion(2.0), role: null);
+
+        var all = await client.GetFromJsonAsync<PaginatedItems<CatalogItem>>(
+            "/api/catalog/items?pageIndex=0&pageSize=1000", cancellationToken);
+        // The default order is by name, so a stable sort by price keeps names as the tie-breaker.
+        var expected = sort switch
+        {
+            "price-asc" => all.Data.OrderBy(i => i.Price),
+            "price-desc" => all.Data.OrderByDescending(i => i.Price),
+            _ => all.Data.Reverse(),
+        };
+
+        var paged = new List<CatalogItem>();
+        for (var page = 0; page < 3; page++)
+        {
+            var result = await client.GetFromJsonAsync<PaginatedItems<CatalogItem>>(
+                $"/api/catalog/items?pageIndex={page}&pageSize=9&sort={sort}", cancellationToken);
+            paged.AddRange(result.Data);
+        }
+
+        Assert.Equal(expected.Take(27).Select(i => i.Name), paged.Select(i => i.Name));
     }
 
     [Theory]

@@ -3,6 +3,7 @@
 @using System.ComponentModel.DataAnnotations
 @inject BasketState Basket
 @inject NavigationManager Nav
+@inject ILogger<Checkout> Logger
 @attribute [Authorize]
 
 <PageTitle>Checkout | AdventureWorks</PageTitle>
@@ -110,7 +111,21 @@
 
     private async Task HandleValidSubmitAsync()
     {
-        await Basket.CheckoutAsync(Info);
+        try
+        {
+            await Basket.CheckoutAsync(Info);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or Polly.ExecutionRejectedException)
+        {
+            Logger.LogError(ex, "The order could not be placed");
+
+            // After a timeout the order may still have gone through, so point to the orders page before a second try.
+            extraMessages.Add(new FieldIdentifier(Info, ""),
+                "We couldn't confirm your order. Your shopping bag hasn't changed. Check your orders before trying again.");
+            editContext.NotifyValidationStateChanged();
+            return;
+        }
+
         Nav.NavigateTo("user/orders");
     }
 

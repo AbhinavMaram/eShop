@@ -57,6 +57,17 @@ public class IdentifiedCommandHandlerTest
        await  _mediator.DidNotReceive().Send(Arg.Any<IRequest<bool>>(), default);
     }
 
+    [TestMethod]
+    public async Task Handler_lets_failures_surface_so_the_request_is_rolled_back()
+    {
+        _mediator.Send(Arg.Any<IRequest<bool>>(), default)
+            .Returns<bool>(_ => throw new InvalidOperationException("database unavailable"));
+        var handler = new CreateOrderIdentifiedCommandHandler(_mediator, _requestManager, _loggerMock);
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => handler.Handle(
+            new IdentifiedCommand<CreateOrderCommand, bool>(FakeOrderRequest(), Guid.NewGuid()), CancellationToken.None));
+    }
+
     private CreateOrderCommand FakeOrderRequest(Dictionary<string, object> args = null)
     {
         return new CreateOrderCommand(

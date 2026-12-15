@@ -3,7 +3,9 @@
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace eShop.Catalog.FunctionalTests;
 
@@ -33,6 +35,10 @@ public sealed class CatalogApiFixture : WebApplicationFactory<Program>, IAsyncLi
                 { $"ConnectionStrings:{Postgres.Resource.Name}", _postgresConnectionString },
                 });
         });
+        builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<IStartupFilter>(new TestUserStartupFilter());
+        });
         return base.CreateHost(builder);
     }
 
@@ -54,5 +60,17 @@ public sealed class CatalogApiFixture : WebApplicationFactory<Program>, IAsyncLi
     {
         await _app.StartAsync();
         _postgresConnectionString = await Postgres.Resource.GetConnectionStringAsync();
+    }
+
+    private class TestUserStartupFilter : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next)
+        {
+            return builder =>
+            {
+                builder.UseMiddleware<TestUserMiddleware>();
+                next(builder);
+            };
+        }
     }
 }
