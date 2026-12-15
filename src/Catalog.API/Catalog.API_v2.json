@@ -169,8 +169,17 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
           }
-        }
+        },
+        "security": [
+          { }
+        ]
       },
       "put": {
         "tags": [
@@ -237,8 +246,17 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
           }
-        }
+        },
+        "security": [
+          { }
+        ]
       }
     },
     "/api/catalog/items/{id}/pic": {
@@ -557,8 +575,17 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
           }
-        }
+        },
+        "security": [
+          { }
+        ]
       },
       "get": {
         "tags": [
@@ -634,6 +661,14 @@
                 ],
                 "format": "int32"
               }
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "The order to return items in: name-asc (default), name-desc, price-asc or price-desc",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -1040,6 +1075,18 @@
               "null",
               "string"
             ]
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "oauth2": {
+        "type": "oauth2",
+        "flows": {
+          "implicit": {
+            "authorizationUrl": "http://localhost:5223/connect/authorize",
+            "tokenUrl": "http://localhost:5223/connect/token",
+            "scopes": { }
           }
         }
       }

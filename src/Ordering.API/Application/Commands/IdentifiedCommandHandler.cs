@@ -45,61 +45,57 @@ public abstract class IdentifiedCommandHandler<T, R> : IRequestHandler<Identifie
         }
         else
         {
+            // If the command throws, let it: that rolls back the transaction holding this request ID, so a retry
+            // runs the command again instead of being mistaken for a duplicate of something that succeeded.
             await _requestManager.CreateRequestForCommandAsync<T>(message.Id);
-            try
+
+            var command = message.Command;
+            var commandName = command.GetGenericTypeName();
+            var idProperty = string.Empty;
+            var commandId = string.Empty;
+
+            switch (command)
             {
-                var command = message.Command;
-                var commandName = command.GetGenericTypeName();
-                var idProperty = string.Empty;
-                var commandId = string.Empty;
+                case CreateOrderCommand createOrderCommand:
+                    idProperty = nameof(createOrderCommand.UserId);
+                    commandId = createOrderCommand.UserId;
+                    break;
 
-                switch (command)
-                {
-                    case CreateOrderCommand createOrderCommand:
-                        idProperty = nameof(createOrderCommand.UserId);
-                        commandId = createOrderCommand.UserId;
-                        break;
+                case CancelOrderCommand cancelOrderCommand:
+                    idProperty = nameof(cancelOrderCommand.OrderNumber);
+                    commandId = $"{cancelOrderCommand.OrderNumber}";
+                    break;
 
-                    case CancelOrderCommand cancelOrderCommand:
-                        idProperty = nameof(cancelOrderCommand.OrderNumber);
-                        commandId = $"{cancelOrderCommand.OrderNumber}";
-                        break;
+                case ShipOrderCommand shipOrderCommand:
+                    idProperty = nameof(shipOrderCommand.OrderNumber);
+                    commandId = $"{shipOrderCommand.OrderNumber}";
+                    break;
 
-                    case ShipOrderCommand shipOrderCommand:
-                        idProperty = nameof(shipOrderCommand.OrderNumber);
-                        commandId = $"{shipOrderCommand.OrderNumber}";
-                        break;
-
-                    default:
-                        idProperty = "Id?";
-                        commandId = "n/a";
-                        break;
-                }
-
-                _logger.LogInformation(
-                    "Sending command: {CommandName} - {IdProperty}: {CommandId} ({@Command})",
-                    commandName,
-                    idProperty,
-                    commandId,
-                    command);
-
-                // Send the embedded business command to mediator so it runs its related CommandHandler 
-                var result = await _mediator.Send(command, cancellationToken);
-
-                _logger.LogInformation(
-                    "Command result: {@Result} - {CommandName} - {IdProperty}: {CommandId} ({@Command})",
-                    result,
-                    commandName,
-                    idProperty,
-                    commandId,
-                    command);
-
-                return result;
+                default:
+                    idProperty = "Id?";
+                    commandId = "n/a";
+                    break;
             }
-            catch
-            {
-                return default;
-            }
+
+            _logger.LogInformation(
+                "Sending command: {CommandName} - {IdProperty}: {CommandId} ({@Command})",
+                commandName,
+                idProperty,
+                commandId,
+                command);
+
+            // Send the embedded business command to mediator so it runs its related CommandHandler 
+            var result = await _mediator.Send(command, cancellationToken);
+
+            _logger.LogInformation(
+                "Command result: {@Result} - {CommandName} - {IdProperty}: {CommandId} ({@Command})",
+                result,
+                commandName,
+                idProperty,
+                commandId,
+                command);
+
+            return result;
         }
     }
 }

@@ -19,6 +19,21 @@ public class OrdersWebApiTest
         _orderQueriesMock = Substitute.For<IOrderQueries>();
         _identityServiceMock = Substitute.For<IIdentityService>();
         _loggerMock = Substitute.For<ILogger<OrderServices>>();
+
+        _identityServiceMock.GetUserIdentity().Returns("owner");
+        _orderQueriesMock.IsOrderOwnedByAsync(Arg.Any<int>(), "owner").Returns(true);
+    }
+
+    [TestMethod]
+    public async Task Cancel_someone_elses_order_is_not_found_and_sends_no_command()
+    {
+        _identityServiceMock.GetUserIdentity().Returns("someone-else");
+        var services = new OrderServices(_mediatorMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
+
+        var result = await OrdersApi.CancelOrderAsync(Guid.NewGuid(), new CancelOrderCommand(1), services);
+
+        Assert.IsInstanceOfType<NotFound>(result.Result);
+        Assert.IsEmpty(_mediatorMock.ReceivedCalls());
     }
 
     [TestMethod]

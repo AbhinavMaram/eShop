@@ -52,7 +52,7 @@ public static partial class Extensions
         var identitySection = builder.Configuration.GetSection("Identity");
 
         var scopes = identitySection.Exists()
-            ? identitySection.GetRequiredSection("Scopes").GetChildren().ToDictionary(p => p.Key, p => p.Value)
+            ? identitySection.GetSection("Scopes").GetChildren().ToDictionary(p => p.Key, p => p.Value)
             : new Dictionary<string, string?>();
 
 

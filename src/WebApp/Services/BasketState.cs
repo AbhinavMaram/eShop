@@ -100,6 +100,7 @@ public class BasketState(
             PaymentToken: "pm_sample_visa",
             Buyer: buyerId,
             Items: [.. orderItems]);
+        // This throws if the order isn't accepted, which leaves the basket as it was.
         await orderingService.CreateOrder(request, checkoutInfo.RequestId);
         await DeleteBasketAsync();
     }
